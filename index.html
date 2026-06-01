@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Live Audience Wall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #07080d;
+    --surface: rgba(255,255,255,0.045);
+    --surface-hover: rgba(255,255,255,0.07);
+    --border: rgba(255,255,255,0.09);
+    --border-accent: rgba(99,179,237,0.45);
+    --accent: #63b3ed;
+    --accent2: #90cdf4;
+    --text: #e8edf5;
+    --muted: rgba(232,237,245,0.38);
+    --gold: #f6d860;
+    --radius: 14px;
+    --tab-h: 52px;
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; }
+
+  /* ── Tabs ── */
+  #tabs {
+    display: flex;
+    height: var(--tab-h);
+    background: rgba(0,0,0,0.5);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .tab-btn {
+    flex: 1; border: none; background: transparent;
+    color: var(--muted); font-family: 'DM Sans', sans-serif;
+    font-size: 13px; font-weight: 600; letter-spacing: .6px;
+    text-transform: uppercase; cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color .15s, border-color .15s;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── Views ── */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── AUDIENCE VIEW ── */
+  #audience-view {
+    min-height: calc(100vh - var(--tab-h));
+    background: radial-gradient(ellipse at 20% 10%, rgba(99,179,237,0.07) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 80%, rgba(99,179,237,0.05) 0%, transparent 50%),
+                var(--bg);
+    padding: 36px 16px 60px;
+    display: flex; justify-content: center;
+  }
+  .audience-card {
+    width: 100%; max-width: 560px;
+  }
+  .aud-header { margin-bottom: 28px; }
+  .aud-emoji { font-size: 32px; margin-bottom: 10px; }
+  .aud-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 30px; line-height: 1.1; margin-bottom: 6px;
+  }
+  .aud-sub { font-size: 14px; color: var(--muted); }
+
+  textarea {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px; line-height: 1.6;
+    padding: 14px 16px;
+    resize: vertical; min-height: 96px;
+    outline: none; transition: border-color .2s;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+
+  .input-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 8px;
+  }
+  .char-count { font-size: 12px; color: var(--muted); }
+
+  .submit-btn {
+    background: linear-gradient(135deg, #3182ce, #63b3ed);
+    border: none; border-radius: 10px;
+    color: #fff; font-family: 'DM Sans', sans-serif;
+    font-size: 13px; font-weight: 700; letter-spacing: .5px;
+    padding: 10px 22px; cursor: pointer;
+    transition: opacity .15s, transform .1s;
+  }
+  .submit-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .submit-btn:not(:disabled):hover { transform: translateY(-1px); }
+
+  .divider { height: 1px; background: var(--border); margin: 28px 0 20px; }
+  .section-label {
+    font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 14px;
+  }
+
+  .stmt-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .stmt-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 14px 14px 16px;
+    display: flex; align-items: center; gap: 12px;
+    transition: background .2s, border-color .2s;
+    animation: fadeIn .3s ease;
+  }
+  .stmt-row.top-stmt {
+    border-color: var(--border-accent);
+    background: rgba(99,179,237,0.07);
+  }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
+
+  .stmt-text { flex: 1; font-size: 15px; line-height: 1.55; }
+
+  .vote-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 14px;
+    color: var(--muted); cursor: pointer;
+    transition: all .15s; min-width: 50px;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .vote-btn:hover { background: var(--surface-hover); border-color: rgba(99,179,237,0.3); color: var(--accent); }
+  .vote-btn.voted {
+    background: rgba(99,179,237,0.15);
+    border-color: var(--accent);
+    color: var(--accent2);
+  }
+  .vote-arrow { font-size: 11px; }
+  .vote-num { font-size: 17px; font-weight: 700; line-height: 1; }
+
+  .empty-msg { text-align: center; color: var(--muted); margin-top: 40px; font-size: 14px; }
+
+  /* ── PRESENTER VIEW ── */
+  #presenter-view {
+    min-height: calc(100vh - var(--tab-h));
+    background: var(--bg); padding: 32px;
+  }
+  .pres-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    margin-bottom: 32px;
+  }
+  .pres-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 42px; line-height: 1; letter-spacing: -1px;
+  }
+  .pres-sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .live-dot {
+    display: inline-block; width: 7px; height: 7px;
+    background: #68d391; border-radius: 50%;
+    margin-right: 6px;
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  .clear-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px; color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px; padding: 8px 14px; cursor: pointer;
+    transition: border-color .15s, color .15s;
+  }
+  .clear-btn:hover { border-color: rgba(252,129,129,0.5); color: #fc8181; }
+
+  .pres-empty {
+    text-align: center; color: rgba(255,255,255,0.12);
+    font-family: 'DM Serif Display', serif; font-size: 24px;
+    margin-top: 120px;
+  }
+
+  .pres-list { display: flex; flex-direction: column; gap: 12px; }
+
+  .pres-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden; position: relative;
+    transition: border-color .4s;
+    animation: slideIn .35s ease;
+  }
+  .pres-card.top-card { border-color: rgba(246,216,96,0.4); }
+  @keyframes slideIn { from { opacity:0; transform: translateX(-10px); } to { opacity:1; transform:none; } }
+
+  .pres-bar-track { height: 3px; background: rgba(255,255,255,0.04); }
+  .pres-bar-fill {
+    height: 100%; background: linear-gradient(90deg, #3182ce, #90cdf4);
+    border-radius: 0 3px 3px 0;
+    transition: width .7s cubic-bezier(.4,0,.2,1);
+  }
+  .pres-card-body {
+    display: flex; align-items: center;
+    padding: 18px 20px; gap: 16px;
+  }
+  .pres-text { flex: 1; font-size: 19px; line-height: 1.5; }
+  .pres-votes { display: flex; align-items: baseline; gap: 4px; }
+  .pres-vote-arrow { font-size: 13px; color: var(--accent); }
+  .pres-vote-num {
+    font-size: 32px; font-weight: 700;
+    font-family: 'DM Serif Display', serif;
+    color: var(--accent2); min-width: 44px; text-align: right;
+  }
+  .top-badge {
+    position: absolute; top: 10px; right: 10px;
+    font-size: 10px; font-weight: 700; letter-spacing: .8px;
+    text-transform: uppercase;
+    background: rgba(246,216,96,0.15);
+    border: 1px solid rgba(246,216,96,0.4);
+    border-radius: 20px; padding: 3px 10px; color: var(--gold);
+  }
+
+  /* ── CONFIG MODAL ── */
+  #config-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; padding: 20px;
+  }
+  #config-box {
+    background: #111318;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 18px; padding: 36px 32px;
+    width: 100%; max-width: 480px;
+    font-family: 'DM Sans', sans-serif;
+  }
+  #config-box h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 24px; margin-bottom: 6px;
+  }
+  #config-box p { font-size: 13px; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
+  #config-box label { display: block; font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  #config-box input {
+    width: 100%; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text);
+    font-family: 'DM Sans', sans-serif; font-size: 14px;
+    padding: 11px 14px; outline: none; margin-bottom: 16px;
+    transition: border-color .2s;
+  }
+  #config-box input:focus { border-color: var(--accent); }
+  #config-box .cfg-note {
+    font-size: 12px; color: var(--muted); margin-bottom: 20px; line-height: 1.7;
+  }
+  #config-box .cfg-note a { color: var(--accent); }
+  #start-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #3182ce, #63b3ed);
+    border: none; border-radius: 10px; color: #fff;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 700;
+    padding: 13px; cursor: pointer; transition: opacity .15s;
+  }
+  #start-btn:disabled { opacity: .35; cursor: not-allowed; }
+  #cfg-error { color: #fc8181; font-size: 12px; margin-top: 10px; min-height: 18px; }
+</style>
+</head>
+<body>
+
+<!-- Config modal shown on first load -->
+<div id="config-overlay">
+  <div id="config-box">
+    <h2>Setup your Wall</h2>
+    <p>This app uses Firebase to sync statements in real time between all audience members. You'll need a free Firebase project (takes ~2 minutes).</p>
+
+    <div class="cfg-note">
+      1. Go to <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a><br>
+      2. Create a project → Add a web app → copy your config values below<br>
+      3. In Firebase console → Realtime Database → Create database → Start in <strong>test mode</strong>
+    </div>
+
+    <label>API Key</label>
+    <input id="cfg-apiKey" placeholder="AIza..." />
+    <label>Project ID</label>
+    <input id="cfg-projectId" placeholder="my-project-12345" />
+    <label>Database URL</label>
+    <input id="cfg-dbUrl" placeholder="https://my-project-default-rtdb.firebaseio.com" />
+    <label>Session name (optional — keeps sessions separate)</label>
+    <input id="cfg-session" placeholder="workshop-2024" value="default" />
+
+    <button id="start-btn" disabled>Connect →</button>
+    <div id="cfg-error"></div>
+  </div>
+</div>
+
+<!-- Main UI -->
+<div id="tabs">
+  <button class="tab-btn active" data-view="audience-view">👤 Audience</button>
+  <button class="tab-btn" data-view="presenter-view">🖥 Presenter</button>
+</div>
+
+<div id="audience-view" class="view active">
+  <div class="audience-card" style="padding: 36px 16px 60px; margin: 0 auto;">
+    <div class="aud-header">
+      <div class="aud-emoji">💬</div>
+      <h1 class="aud-title">Share your thought</h1>
+      <p class="aud-sub">Submit a statement, then vote on what resonates</p>
+    </div>
+
+    <textarea id="stmt-input" maxlength="200" placeholder="Type your statement here…"></textarea>
+    <div class="input-meta">
+      <span class="char-count"><span id="char-num">0</span>/200</span>
+      <button class="submit-btn" id="submit-btn" disabled>Submit</button>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-label" id="aud-list-label">Statements</div>
+    <div class="stmt-list" id="aud-list"></div>
+    <p class="empty-msg" id="aud-empty">No statements yet — be the first!</p>
+  </div>
+</div>
+
+<div id="presenter-view" class="view">
+  <div class="pres-header">
+    <div>
+      <div class="pres-title">Live Wall</div>
+      <div class="pres-sub"><span class="live-dot"></span><span id="pres-count">0 statements</span> · live</div>
+    </div>
+    <button class="clear-btn" id="clear-btn">Clear all</button>
+  </div>
+  <div class="pres-list" id="pres-list"></div>
+  <div class="pres-empty" id="pres-empty">Waiting for audience submissions…</div>
+</div>
+
+<!-- Firebase SDKs -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, push, onValue, update, remove, get }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+// ── DOM refs ──────────────────────────────────────────────────────────────────
+const overlay    = document.getElementById('config-overlay');
+const startBtn   = document.getElementById('start-btn');
+const cfgError   = document.getElementById('cfg-error');
+const cfgApiKey  = document.getElementById('cfg-apiKey');
+const cfgProjId  = document.getElementById('cfg-projectId');
+const cfgDbUrl   = document.getElementById('cfg-dbUrl');
+const cfgSession = document.getElementById('cfg-session');
+
+const stmtInput  = document.getElementById('stmt-input');
+const charNum    = document.getElementById('char-num');
+const submitBtn  = document.getElementById('submit-btn');
+const audList    = document.getElementById('aud-list');
+const audEmpty   = document.getElementById('aud-empty');
+const audLabel   = document.getElementById('aud-list-label');
+
+const presList   = document.getElementById('pres-list');
+const presEmpty  = document.getElementById('pres-empty');
+const presCount  = document.getElementById('pres-count');
+const clearBtn   = document.getElementById('clear-btn');
+
+// ── Validate inputs to enable start button ────────────────────────────────────
+[cfgApiKey, cfgProjId, cfgDbUrl].forEach(el =>
+  el.addEventListener('input', () => {
+    startBtn.disabled = !(cfgApiKey.value.trim() && cfgProjId.value.trim() && cfgDbUrl.value.trim());
+  })
+);
+
+// ── Config saved in localStorage ──────────────────────────────────────────────
+const saved = localStorage.getItem('aw-config');
+if (saved) {
+  try {
+    const c = JSON.parse(saved);
+    cfgApiKey.value  = c.apiKey  || '';
+    cfgProjId.value  = c.projectId || '';
+    cfgDbUrl.value   = c.dbUrl   || '';
+    cfgSession.value = c.session || 'default';
+    startBtn.disabled = !(c.apiKey && c.projectId && c.dbUrl);
+  } catch {}
+}
+
+// ── Start / connect ───────────────────────────────────────────────────────────
+startBtn.addEventListener('click', async () => {
+  cfgError.textContent = '';
+  startBtn.disabled = true;
+  startBtn.textContent = 'Connecting…';
+
+  const config = {
+    apiKey:     cfgApiKey.value.trim(),
+    projectId:  cfgProjId.value.trim(),
+    databaseURL: cfgDbUrl.value.trim(),
+  };
+  const session = cfgSession.value.trim() || 'default';
+
+  try {
+    const app = initializeApp(config);
+    const db  = getDatabase(app);
+    const rootRef = ref(db, `aw/${session}/statements`);
+
+    // Quick connectivity test
+    await get(rootRef);
+
+    localStorage.setItem('aw-config', JSON.stringify({ ...config, dbUrl: config.databaseURL, session }));
+    overlay.style.display = 'none';
+    initApp(db, session);
+  } catch (e) {
+    cfgError.textContent = 'Connection failed: ' + (e.message || e);
+    startBtn.disabled = false;
+    startBtn.textContent = 'Connect →';
+  }
+});
+
+// ── Main App ──────────────────────────────────────────────────────────────────
+function initApp(db, session) {
+  const stmtsRef = ref(db, `aw/${session}/statements`);
+
+  // Track locally voted IDs
+  const votedKey = `aw-voted-${session}`;
+  const voted = new Set(JSON.parse(localStorage.getItem(votedKey) || '[]'));
+  function saveVoted() { localStorage.setItem(votedKey, JSON.stringify([...voted])); }
+
+  // ── Textarea ──
+  stmtInput.addEventListener('input', () => {
+    charNum.textContent = stmtInput.value.length;
+    submitBtn.disabled = !stmtInput.value.trim();
+  });
+  stmtInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSubmit(); }
+  });
+
+  async function doSubmit() {
+    const text = stmtInput.value.trim();
+    if (!text) return;
+    submitBtn.disabled = true;
+    submitBtn.textContent = '…';
+    await push(stmtsRef, { text, votes: 0, ts: Date.now() });
+    stmtInput.value = '';
+    charNum.textContent = '0';
+    submitBtn.textContent = '✓ Sent!';
+    setTimeout(() => { submitBtn.textContent = 'Submit'; }, 2000);
+  }
+  submitBtn.addEventListener('click', doSubmit);
+
+  // ── Clear ──
+  clearBtn.addEventListener('click', async () => {
+    if (!confirm('Clear all statements? This cannot be undone.')) return;
+    await remove(stmtsRef);
+  });
+
+  // ── Tabs ──
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.view).classList.add('active');
+    });
+  });
+
+  // ── Live listener ──
+  onValue(stmtsRef, snapshot => {
+    const raw = snapshot.val() || {};
+    const items = Object.entries(raw)
+      .map(([id, d]) => ({ id, ...d }))
+      .sort((a, b) => (b.votes || 0) - (a.votes || 0));
+
+    renderAudience(items);
+    renderPresenter(items);
+  });
+
+  // ── Render audience ──
+  function renderAudience(items) {
+    audEmpty.style.display = items.length ? 'none' : 'block';
+    audLabel.style.display = items.length ? 'block' : 'none';
+    audLabel.textContent = `Statements (${items.length})`;
+    audList.innerHTML = '';
+
+    items.forEach((s, i) => {
+      const hasVoted = voted.has(s.id);
+      const row = document.createElement('div');
+      row.className = 'stmt-row' + (i === 0 && s.votes > 0 ? ' top-stmt' : '');
+
+      const textEl = document.createElement('div');
+      textEl.className = 'stmt-text';
+      textEl.textContent = s.text;
+
+      const vBtn = document.createElement('button');
+      vBtn.className = 'vote-btn' + (hasVoted ? ' voted' : '');
+      vBtn.innerHTML = `<span class="vote-arrow">▲</span><span class="vote-num">${s.votes || 0}</span>`;
+      vBtn.addEventListener('click', () => doVote(s.id, s.votes || 0, hasVoted));
+
+      row.append(textEl, vBtn);
+      audList.appendChild(row);
+    });
+  }
+
+  async function doVote(id, currentVotes, hasVoted) {
+    if (hasVoted) return;
+    voted.add(id);
+    saveVoted();
+    const itemRef = ref(db, `aw/${session}/statements/${id}`);
+    await update(itemRef, { votes: currentVotes + 1 });
+  }
+
+  // ── Render presenter ──
+  function renderPresenter(items) {
+    const count = items.length;
+    presCount.textContent = `${count} statement${count !== 1 ? 's' : ''}`;
+    presEmpty.style.display = count ? 'none' : 'block';
+    presList.innerHTML = '';
+
+    const max = items[0]?.votes || 1;
+
+    items.forEach((s, i) => {
+      const isTop = i === 0 && s.votes > 0;
+      const pct = Math.max(6, ((s.votes || 0) / max) * 100);
+
+      const card = document.createElement('div');
+      card.className = 'pres-card' + (isTop ? ' top-card' : '');
+
+      card.innerHTML = `
+        <div class="pres-bar-track"><div class="pres-bar-fill" style="width:${pct}%"></div></div>
+        <div class="pres-card-body">
+          <div class="pres-text">${escHtml(s.text)}</div>
+          <div class="pres-votes">
+            <span class="pres-vote-arrow">▲</span>
+            <span class="pres-vote-num">${s.votes || 0}</span>
+          </div>
+        </div>
+        ${isTop ? '<div class="top-badge">🏆 Top</div>' : ''}
+      `;
+      presList.appendChild(card);
+    });
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+}
+</script>
+</body>
+</html>
